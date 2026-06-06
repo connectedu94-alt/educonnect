@@ -1,14 +1,14 @@
 'use client'
 import { useState } from 'react'
 import { useStore, CLASSES_BY_LEVEL } from '@/lib/store'
-import { ArrowLeft, UserX, UserCheck, Trash2, Key, Plus, Send, Users, BookOpen, Bell, X, ChevronDown } from 'lucide-react'
+import { ArrowLeft, UserX, UserCheck, Trash2, Key, Plus, Send, Users, BookOpen, Bell, ChevronDown } from 'lucide-react'
 
 type Tab = 'membres' | 'classes' | 'annonces'
 
 const ANNONCE_ICONS = ['📌','📢','⚠️','📅','🏆','📝','🎓','🔔']
 
 export default function AdminScreen() {
-  const { users, customClasses, currentUser, setScreen, blockUser, unblockUser, deleteUser, resetPassword, addCustomClass, removeCustomClass, sendAnnonce, isUserBlocked, channels, annonces } = useStore()
+  const { users, currentUser, setScreen, blockUser, unblockUser, deleteUser, resetPassword, sendAnnonce, channels, annonces } = useStore()
   const [tab, setTab] = useState<Tab>('membres')
   const [selectedUser, setSelectedUser] = useState<string | null>(null)
   const [blockDays, setBlockDays] = useState(7)
@@ -16,6 +16,7 @@ export default function AdminScreen() {
   const [newPassword, setNewPassword] = useState('')
   const [showResetFor, setShowResetFor] = useState<string | null>(null)
   const [newClassName, setNewClassName] = useState('')
+  const [customClasses, setCustomClasses] = useState<string[]>([])
   const [annonceTitle, setAnnonceTitle] = useState('')
   const [annonceBody, setAnnonceBody] = useState('')
   const [annonceClasse, setAnnonceClasse] = useState('TOUS')
@@ -24,7 +25,12 @@ export default function AdminScreen() {
   const [searchUser, setSearchUser] = useState('')
 
   const allClasses = ['TOUS', ...Object.values(CLASSES_BY_LEVEL).flat(), ...customClasses]
-  const nonAdminUsers = users.filter(u => u.id !== currentUser?.id && (searchUser === '' || u.name.toLowerCase().includes(searchUser.toLowerCase())))
+  const nonAdminUsers = users.filter(u => u.id !== currentUser?.id && u.role !== 'superviseur' && (searchUser === '' || u.name.toLowerCase().includes(searchUser.toLowerCase())))
+
+  const isUserBlocked = (userId: string) => {
+    const u = users.find(u => u.id === userId)
+    return u?.blocked && u?.blockedUntil && new Date(u.blockedUntil) > new Date()
+  }
 
   const handleBlock = (userId: string) => {
     blockUser(userId, blockDays, blockReason)
@@ -42,6 +48,14 @@ export default function AdminScreen() {
     sendAnnonce(annonceTitle, annonceBody, annonceClasse, annonceIcon)
     setAnnonceTitle(''); setAnnonceBody(''); setSent(true)
     setTimeout(() => setSent(false), 3000)
+  }
+
+  const addCustomClass = (name: string) => {
+    if (!customClasses.includes(name)) setCustomClasses([...customClasses, name])
+  }
+
+  const removeCustomClass = (name: string) => {
+    setCustomClasses(customClasses.filter(c => c !== name))
   }
 
   const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
@@ -104,13 +118,11 @@ export default function AdminScreen() {
                     </div>
                   </div>
 
-                  {/* Infos compte (mdp visible admin) */}
                   <div className="px-2 py-1.5 rounded-lg mb-2 text-xs flex items-center gap-2" style={{ background: '#f8faff', border: '1px solid #dce8ff' }}>
                     <span style={{ color: '#6b7280' }}>🔑 Mot de passe :</span>
                     <span className="font-mono font-semibold" style={{ color: '#1a3a5c' }}>{u.password}</span>
                   </div>
 
-                  {/* Actions */}
                   <div className="flex gap-2 flex-wrap">
                     {!blocked ? (
                       <button onClick={() => setSelectedUser(selectedUser === u.id ? null : u.id)}
@@ -130,14 +142,13 @@ export default function AdminScreen() {
                       style={{ background: '#fff3cd', color: '#856404' }}>
                       <Key size={13} /> Réinitialiser
                     </button>
-                    <button onClick={() => { if (confirm(`Supprimer le compte de ${u.name} ?`)) deleteUser(u.id) }}
+                    <button onClick={() => deleteUser(u.id)}
                       className="flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium"
                       style={{ background: '#f3f4f6', color: '#6b7280' }}>
                       <Trash2 size={13} /> Supprimer
                     </button>
                   </div>
 
-                  {/* Panel bloquer */}
                   {selectedUser === u.id && (
                     <div className="mt-2 p-3 rounded-xl" style={{ background: '#fff5f5', border: '1px solid #fecaca' }}>
                       <p className="text-xs font-medium mb-2" style={{ color: '#dc2626' }}>🚫 Bloquer {u.name}</p>
@@ -161,7 +172,6 @@ export default function AdminScreen() {
                     </div>
                   )}
 
-                  {/* Panel reset password */}
                   {showResetFor === u.id && (
                     <div className="mt-2 p-3 rounded-xl" style={{ background: '#fffbeb', border: '1px solid #fde68a' }}>
                       <p className="text-xs font-medium mb-2" style={{ color: '#856404' }}>🔑 Nouveau mot de passe pour {u.name}</p>
@@ -203,7 +213,7 @@ export default function AdminScreen() {
                   {customClasses.map(c => (
                     <div key={c} className="flex items-center justify-between px-3 py-2 rounded-lg" style={{ background: '#f0f7ff' }}>
                       <span className="text-sm font-medium" style={{ color: '#1a3a5c' }}>📚 {c}</span>
-                      <button onClick={() => { if (confirm(`Supprimer la classe ${c} ?`)) removeCustomClass(c) }} className="text-xs px-2 py-1 rounded-lg" style={{ background: '#fee2e2', color: '#dc2626' }}>
+                      <button onClick={() => removeCustomClass(c)} className="text-xs px-2 py-1 rounded-lg" style={{ background: '#fee2e2', color: '#dc2626' }}>
                         Supprimer
                       </button>
                     </div>
@@ -232,7 +242,6 @@ export default function AdminScreen() {
             <div className="bg-white rounded-xl p-4" style={{ border: '0.5px solid #e5e7eb' }}>
               <p className="text-sm font-semibold mb-3" style={{ color: '#111827' }}>📢 Envoyer une annonce</p>
 
-              {/* Icône */}
               <p className="text-xs mb-1" style={{ color: '#6b7280' }}>Icône :</p>
               <div className="flex gap-2 mb-3 flex-wrap">
                 {ANNONCE_ICONS.map(ic => (
@@ -244,25 +253,21 @@ export default function AdminScreen() {
                 ))}
               </div>
 
-              {/* Titre */}
               <input value={annonceTitle} onChange={e => setAnnonceTitle(e.target.value)} placeholder="Titre de l'annonce..."
                 className="w-full px-3 py-2.5 rounded-lg text-sm outline-none mb-2"
                 style={{ border: '1px solid #e5e7eb', fontSize: '14px' }} />
 
-              {/* Corps */}
               <textarea value={annonceBody} onChange={e => setAnnonceBody(e.target.value)} placeholder="Détails (optionnel)..." rows={3}
                 className="w-full px-3 py-2 rounded-lg text-sm outline-none mb-2 resize-none"
                 style={{ border: '1px solid #e5e7eb', fontSize: '14px' }} />
 
-              {/* Destinataire */}
               <p className="text-xs mb-1" style={{ color: '#6b7280' }}>Envoyer à :</p>
               <div className="relative mb-3">
                 <select value={annonceClasse} onChange={e => setAnnonceClasse(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-lg text-sm outline-none appearance-none"
                   style={{ border: '1px solid #e5e7eb', fontSize: '14px' }}>
                   <option value="TOUS">🏫 Tout l'établissement</option>
-                  {Object.values(CLASSES_BY_LEVEL).flat().map(c => <option key={c} value={c}>{c}</option>)}
-                  {useStore.getState().customClasses.map(c => <option key={c} value={c}>{c}</option>)}
+                  {allClasses.filter(c => c !== 'TOUS').map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <ChevronDown size={14} color="#9ca3af" className="absolute right-3 top-3 pointer-events-none" />
               </div>
@@ -280,7 +285,6 @@ export default function AdminScreen() {
               </button>
             </div>
 
-            {/* Historique annonces */}
             {annonces.length > 0 && (
               <div>
                 <p className="text-xs font-semibold mb-2 uppercase tracking-wider px-1" style={{ color: '#9ca3af' }}>Annonces envoyées ({annonces.length})</p>
@@ -292,7 +296,7 @@ export default function AdminScreen() {
                         <div className="text-sm font-medium" style={{ color: '#111827' }}>{a.title}</div>
                         {a.body && <div className="text-xs truncate" style={{ color: '#6b7280' }}>{a.body}</div>}
                         <div className="text-xs mt-0.5" style={{ color: '#9ca3af' }}>
-                          {a.classe === 'TOUS' ? '🏫 Tout l\'établissement' : `📚 ${a.classe}`} · {a.time}
+                          {a.classe === 'TOUS' ? "🏫 Tout l'établissement" : `📚 ${a.classe}`} · {a.time}
                         </div>
                       </div>
                     </div>
